@@ -103,7 +103,7 @@ construction -- see README "What is NOT archived").
 ## 4. Test status
 
 ```
-$ python3 tests/test_core.py      # 11 assertions, all pass
+$ python3 tests/test_core.py      # 12 assertions, all pass
 $ python3 tests/test_pipeline.py  # 10 assertions, all pass
 ```
 
@@ -121,6 +121,15 @@ Result: registered, installed, archived a real file and a real user
 profile, uploaded a valid WARC via the real rsync daemon under the correct
 naming convention, got a tracker `done` confirmation. The WARC passes
 `warcio check`.
+
+**A real bug found and fixed after this round of validation:** a sibling
+project (`newsmth-grab`), while adding the identical outlinks feature
+this project already had, found that `urlsplit()` can raise `ValueError`
+("Invalid IPv6 URL") on some real URL-shaped text instead of just
+finding no hostname -- a previously undiscovered latent crash risk in
+`extract_outlinks()`, present here too (just never triggered by this
+project's own sampled real content). Fixed with a `try/except`, with a
+regression test.
 
 ## 5. Still open
 
