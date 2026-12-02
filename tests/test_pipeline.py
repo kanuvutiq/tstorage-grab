@@ -175,7 +175,7 @@ def test_archive_item_mixed_gated():
     tmp = tempfile.mkdtemp()
     real = tstorcore.archive_file
 
-    def fake_archive_file(code, out_dir, warc=None, delay=0.0, log=print):
+    def fake_archive_file(code, out_dir, warc=None, delay=0.0, log=print, seen_users=None):
         ok = code == "245iwmsf5rms"
         return {"id": code, "status": "archived",
                "details": {"filename": "x.zip"},
@@ -226,7 +226,7 @@ def test_archive_item_mixed_file_and_user():
     tmp = tempfile.mkdtemp()
     real_file, real_profile = tstorcore.archive_file, tstorcore.archive_profile
 
-    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print: {
+    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print, seen_users=None: {
         "id": code, "status": "archived", "details": {"filename": "x.zip"},
         "download": {"ok": False, "reason": "captcha"}, "bytes": None,
         "outlinks": []}
@@ -252,6 +252,40 @@ def test_archive_item_mixed_file_and_user():
           "applies to files")
 
 
+def test_archive_item_shares_one_seen_users_dict_across_file_subitems():
+    """ArchiveItem must pass the SAME seen_users dict object into every
+    'file' sub-item's archive_file() call within one batch -- that shared
+    identity is what lets tstorcore.archive_file's own dedup (tested
+    directly in test_core.py) actually work across a batch with more than
+    one file by the same uploader, the real gap tstorage_items.py's own
+    docstring named as a future enhancement."""
+    tmp = tempfile.mkdtemp()
+    real = tstorcore.archive_file
+    seen_args = []
+
+    def fake_archive_file(code, out_dir, warc=None, delay=0.0, log=print,
+                          seen_users=None):
+        seen_args.append(seen_users)
+        return {"id": code, "status": "archived",
+               "details": {"filename": "x.zip", "uploader": "zh25811"},
+               "download": {"ok": True}, "bytes": 1, "outlinks": [],
+               "uploader_profile": {"status": "archived"}}
+
+    tstorcore.archive_file = fake_archive_file
+    try:
+        item = _fake_item(tmp, name="file:245iwmsf5rms\0file:e3jkcml22hyi")
+        P.ArchiveItem().process(item)
+    finally:
+        tstorcore.archive_file = real
+        shutil.rmtree(tmp)
+
+    assert len(seen_args) == 2
+    assert seen_args[0] is not None
+    assert seen_args[0] is seen_args[1]
+    print("test_pipeline: ArchiveItem threads one shared seen_users dict "
+          "into every file sub-item's archive_file() call in a batch")
+
+
 def test_archive_item_submits_backfeed_when_key_configured():
     """Off by default (URLS_BACKFEED_KEY unset, as shipped): no call at all.
     When an operator configures a real key, outlinks collected across the
@@ -261,7 +295,7 @@ def test_archive_item_submits_backfeed_when_key_configured():
     real_submit = P.submit_backfeed
     calls = []
 
-    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print: {
+    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print, seen_users=None: {
         "id": code, "status": "archived", "details": {"filename": "x.zip"},
         "download": {"ok": True}, "bytes": 1,
         "outlinks": ["https://a.example/1", "https://shared.example/x"]}
@@ -295,7 +329,7 @@ def test_archive_item_submits_backfeed_when_key_configured():
 def test_archive_item_not_found_is_bad():
     tmp = tempfile.mkdtemp()
     real = tstorcore.archive_file
-    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print: {
+    tstorcore.archive_file = lambda code, d, warc=None, delay=0.0, log=print, seen_users=None: {
         "id": code, "status": "not_found", "details": None, "download": None,
         "bytes": None}
     try:
@@ -375,6 +409,7 @@ def main():
     test_prepare_dirs()
     test_archive_item_mixed_gated()
     test_archive_item_mixed_file_and_user()
+    test_archive_item_shares_one_seen_users_dict_across_file_subitems()
     test_archive_item_submits_backfeed_when_key_configured()
     test_archive_item_not_found_is_bad()
     test_setbadurls()

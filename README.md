@@ -17,8 +17,17 @@ the same "never bypass an access control" rule this warrior's bowlroll.net/
 deviantart.com siblings follow.
 
 Every uploader's thin public profile page (`/users/<username>`, just a list
-of their public files -- no bio or avatar) is also archived, when an
-operator feeds one in; see "Still open" for why this isn't seeded on its own.
+of their public files -- no bio or avatar) is also archived, **sourced
+directly from each file's own page**: the catalogue listing `tstorage-items`
+walks to discover files never exposes an uploader's username per row
+(confirmed live), so a username is only ever learned once a file's own page
+is fetched, which makes `archive_file()` the only place this can happen.
+The first time a given uploader is seen in a batch their profile is fetched
+and the record cached (`seen_users`); a second file by the same uploader in
+the same batch reuses it instead of refetching a page that cannot have
+changed meanwhile. Confirmed live: fetching one real file, then a second
+file by the same uploader, triggered exactly one `/users/<username>`
+request, not two.
 
 External links found in a file's filename (the only free-text field this
 site exposes per file) are collected as `outlinks` -- candidates for
@@ -155,13 +164,6 @@ python3 -c "import tstorcore; print(tstorcore.archive_file('245iwmsf5rms', '/tmp
 
 ## Still open
 
-* **User profile pages are not seeded on their own.** The catalogue listing
-  does not expose an uploader's username per row (only filename/size/
-  upload-time/download-count), so there is no way to enumerate usernames
-  without visiting each file's own page first -- the grab pipeline's job,
-  not the seeder's. `tstorcore.archive_profile` works and is wired into the
-  pipeline (`user:<username>` items), but nothing currently feeds it one
-  automatically. See `SUBMISSION.md`.
 * No real ArchiveTeam tracker, channel, or project id -- `tstorage-items`'
   output is a seed file an ArchiveTeam admin would need to load into a real
   tracker queue.

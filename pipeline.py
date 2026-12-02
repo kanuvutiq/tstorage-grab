@@ -197,13 +197,16 @@ class PrepareDirectories(SimpleTask):
 def _result_summary(d):
     rec = d["record"]
     if d["type"] == "file":
+        profile = rec.get("uploader_profile")
         return {"name": d["name"], "id": rec["id"],
                "filename": (rec["details"] or {}).get("filename"),
                "size_display": (rec["details"] or {}).get("size_display"),
                "downloaded": (rec.get("download") or {}).get("ok"),
                "download_reason": (rec.get("download") or {}).get("reason"),
                "bytes": rec.get("bytes"),
-               "outlinks": rec.get("outlinks") or []}
+               "outlinks": rec.get("outlinks") or [],
+               "uploader": (rec["details"] or {}).get("uploader"),
+               "uploader_profile_status": profile["status"] if profile else None}
     return {"name": d["name"], "id": rec["id"],
            "files_listed_count": len(rec.get("files_listed") or []),
            "outlinks": rec.get("outlinks") or []}
@@ -234,14 +237,24 @@ class ArchiveItem(SimpleTask):
         started = time.time()
         done, bad = [], []
         gated = 0
-        archive_fn = {"file": tstorcore.archive_file,
-                     "user": tstorcore.archive_profile}
+        # Shared across every "file" sub-item in this one WARC: the
+        # catalogue walk that seeds files never exposes an uploader's
+        # username (confirmed live), so a username is only ever learned
+        # from a file's own page. Without this, an uploader with several
+        # files in one batch would have their thin, unpaginated profile
+        # page refetched once per file for no reason.
+        seen_users = {}
         try:
             for sub in item["subitems"]:
                 try:
-                    rec = archive_fn[sub["type"]](
-                        sub["id"], item["item_dir"], warc=warc, delay=0.3,
-                        log=item.log_output)
+                    if sub["type"] == "file":
+                        rec = tstorcore.archive_file(
+                            sub["id"], item["item_dir"], warc=warc, delay=0.3,
+                            log=item.log_output, seen_users=seen_users)
+                    else:
+                        rec = tstorcore.archive_profile(
+                            sub["id"], item["item_dir"], warc=warc, delay=0.3,
+                            log=item.log_output)
                 except Exception as exc:
                     bad.append((sub["name"], "%s: %s" % (type(exc).__name__, exc)))
                     item.log_output("  sub-item failed %s: %s" % (sub["name"], exc))

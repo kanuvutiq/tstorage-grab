@@ -84,9 +84,14 @@ construction -- see README "What is NOT archived").
   URL), confirmed byte-exact against the site's own reported byte count
   (57,047,228 bytes requested and received, matching the share-code
   textarea's own embedded count, for the file used in live testing).
-* **Uploader profile pages**: thin (file list only, no bio/avatar), wired
-  in and working, but not independently seedable -- see README "Still
-  open" for why and what a future fix would need.
+* **Uploader profile pages**: thin (file list only, no bio/avatar), sourced
+  directly from each file's own page rather than independently seeded --
+  the catalogue listing never exposes a username per row (confirmed live),
+  so `archive_file()` fetches a newly-seen uploader's profile itself and
+  caches the record (`seen_users`) so a second file by the same uploader
+  in one batch doesn't refetch it. Confirmed live: fetching two real files
+  by the same uploader in sequence triggered exactly one `/users/<username>`
+  request.
 * **Outlinks**: collected from the one free-text field this site exposes
   per file (the filename itself), as candidates for ArchiveTeam's URLs
   project, via the same real backfeed mechanism (`warcutil.submit_backfeed`)
@@ -98,8 +103,8 @@ construction -- see README "What is NOT archived").
 ## 4. Test status
 
 ```
-$ python3 tests/test_core.py      # 9 assertions, all pass
-$ python3 tests/test_pipeline.py  # 9 assertions, all pass
+$ python3 tests/test_core.py      # 11 assertions, all pass
+$ python3 tests/test_pipeline.py  # 10 assertions, all pass
 ```
 
 (`tstorage-items` has its own `tests/test_items.py`, 5 assertions, all
@@ -122,10 +127,6 @@ naming convention, got a tracker `done` confirmation. The WARC passes
 * **No real tracker, channel, or project id.** `tstorage-items`' output is
   a seed file an ArchiveTeam admin would need to load into a real tracker
   queue.
-* **User profile pages have no standalone seeding path** (see README) --
-  only reachable today if an operator feeds a `user:<username>` item in by
-  hand, or a future enhancement wires discovered uploaders back through the
-  live backfeed mechanism once this project has a real key of its own.
 * **Corpus-size estimate (§2) is from a 20-page / 599-file sample.** Good
   for order-of-magnitude; a reviewer wanting tighter bounds could sample
   more pages (cheap -- no per-file visit needed, just more catalogue

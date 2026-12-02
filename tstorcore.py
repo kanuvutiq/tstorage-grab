@@ -28,7 +28,14 @@ live, not guessed:
                                     value is already covered by the catalogue
                                     walk that discovers files in the first
                                     place; archived anyway since it is still
-                                    public site content.
+                                    public site content. The catalogue
+                                    listing never exposes a username per row
+                                    (confirmed live), so this project has no
+                                    way to seed `/users/<username>` directly;
+                                    instead archive_file() learns a username
+                                    from each file's own page and fetches
+                                    their profile the first time it sees
+                                    them in a batch -- see `seen_users`.
 
 There is no sequential file-id space to walk (codes are opaque, effectively
 random 12-character strings) -- `/catalogue/?op=catalogue&per_page=30&page=N`
@@ -363,14 +370,27 @@ def attempt_download(code, out_dir, rec, warc, log):
     rec["bytes"] = len(dl_body)
 
 
-def archive_file(code, out_dir, warc=None, delay=0.0, log=print):
+def archive_file(code, out_dir, warc=None, delay=0.0, log=print,
+                 seen_users=None):
     """Archive everything public about one file: its info page (filename,
     uploader, upload date, size, download count), then its bytes via the
     free-download flow, unless a CAPTCHA is encountered (recorded, not
-    solved)."""
+    solved).
+
+    `seen_users`, when given, is a dict the caller owns across a whole
+    batch (one WARC/item). The first time a given uploader's username is
+    seen, their `/users/<username>` profile page (see archive_profile) is
+    fetched too and the result cached in the dict; later files by the same
+    uploader within the same batch reuse the cached record instead of
+    refetching a page that cannot have changed in the meantime. This is
+    the real mechanism `tstorage_items.py`'s own docstring predicted as a
+    'future enhancement' -- the catalogue listing that discovers files
+    never exposes an uploader's username per row (confirmed live), so a
+    username is only ever learned from a file's own page, which makes the
+    grab pipeline the only place this can happen, not the seeder."""
     rec = {"id": code, "status": None, "page_url": None, "details": None,
           "download": None, "file_path": None, "bytes": None,
-          "outlinks": []}
+          "outlinks": [], "uploader_profile": None}
 
     page_url = "%s/%s" % (BASE, code)
     rec["page_url"] = page_url
@@ -391,6 +411,13 @@ def archive_file(code, out_dir, warc=None, delay=0.0, log=print):
     details = parse_details(text1)
     rec["details"] = details
     log("file %s: %s" % (code, details.get("filename")))
+
+    uploader = details.get("uploader")
+    if uploader and seen_users is not None:
+        if uploader not in seen_users:
+            seen_users[uploader] = archive_profile(
+                uploader, out_dir, warc=warc, delay=delay, log=log)
+        rec["uploader_profile"] = seen_users[uploader]
 
     more_files = [m.group(1) for m in MORE_FILES_RE.finditer(text1)]
     rec["outlinks"] = extract_outlinks([details.get("filename")])

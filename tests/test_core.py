@@ -207,6 +207,91 @@ def test_archive_profile_not_found():
     print("test_core: archive_profile recognizes a deleted/nonexistent user")
 
 
+def test_archive_file_fetches_uploader_profile_once_per_batch():
+    """A real gap this project's own tstorage_items.py docstring named as a
+    'future enhancement': the catalogue listing that discovers files never
+    exposes an uploader's username, so a username is only ever learned
+    from a file's own page. archive_file() now fetches that uploader's
+    profile the first time it's seen in a batch (seen_users), sourced
+    straight from the file page, and reuses the cached record for a
+    second file by the same uploader instead of refetching their page."""
+    user_calls = []
+
+    def fake_http_request(url, method="GET", data=None, headers=None,
+                          cookies=None, **kw):
+        if url in ("https://tstorage.info/245iwmsf5rms",
+                   "https://tstorage.info/codetwo0000") and method == "GET":
+            code = url.rsplit("/", 1)[-1]
+            return _fake_response(
+                302, b"", {"Set-Cookie": "file_code=%s; path=/" % code})
+        if url == "https://tstorage.info/download" and method == "GET":
+            return _fake_response(200, FAKE_DOWNLOAD_PAGE)
+        if url == "https://tstorage.info/download" and method == "POST":
+            return _fake_response(
+                302, b"",
+                {"Location": "https://tstorage.info:183/d/TOKEN/file.zip"})
+        if url == "https://tstorage.info:183/d/TOKEN/file.zip":
+            return _fake_response(200, b"X",
+                                  {"Content-Type": "application/octet-stream"})
+        if url == "https://tstorage.info/users/zh25811":
+            user_calls.append(url)
+            return _fake_response(200, FAKE_USER_PAGE)
+        raise AssertionError("unexpected request: %s %s" % (method, url))
+
+    real = tstorcore.http_request
+    tstorcore.http_request = fake_http_request
+    tmp = tempfile.mkdtemp()
+    seen_users = {}
+    try:
+        rec1 = tstorcore.archive_file("245iwmsf5rms", tmp, warc=None, delay=0,
+                                      log=lambda *_: None, seen_users=seen_users)
+        rec2 = tstorcore.archive_file("codetwo0000", tmp, warc=None, delay=0,
+                                      log=lambda *_: None, seen_users=seen_users)
+    finally:
+        tstorcore.http_request = real
+
+    assert len(user_calls) == 1
+    assert rec1["uploader_profile"]["status"] == "archived"
+    assert rec2["uploader_profile"] is rec1["uploader_profile"]
+    assert set(seen_users.keys()) == {"zh25811"}
+    print("test_core: archive_file fetches a newly-seen uploader's profile, "
+          "sourced from the file page, and reuses the cached record for a "
+          "later file by the same uploader in one batch")
+
+
+def test_archive_file_without_seen_users_does_not_fetch_a_profile():
+    """Default behavior (seen_users=None, as every existing caller/test in
+    this file already relies on) stays exactly as before: no profile
+    fetch at all, so passing seen_users must be opt-in, not a surprise."""
+    def fake_http_request(url, method="GET", data=None, headers=None,
+                          cookies=None, **kw):
+        if url == "https://tstorage.info/245iwmsf5rms" and method == "GET":
+            return _fake_response(
+                302, b"", {"Set-Cookie": "file_code=245iwmsf5rms; path=/"})
+        if url == "https://tstorage.info/download" and method == "GET":
+            return _fake_response(200, FAKE_DOWNLOAD_PAGE)
+        if url == "https://tstorage.info/download" and method == "POST":
+            return _fake_response(
+                302, b"",
+                {"Location": "https://tstorage.info:183/d/TOKEN/file.zip"})
+        if url == "https://tstorage.info:183/d/TOKEN/file.zip":
+            return _fake_response(200, b"X",
+                                  {"Content-Type": "application/octet-stream"})
+        raise AssertionError("unexpected request: %s %s" % (method, url))
+
+    real = tstorcore.http_request
+    tstorcore.http_request = fake_http_request
+    try:
+        rec = tstorcore.archive_file("245iwmsf5rms", tempfile.mkdtemp(),
+                                     warc=None, delay=0, log=lambda *_: None)
+    finally:
+        tstorcore.http_request = real
+    assert rec["uploader_profile"] is None
+    print("test_core: archive_file fetches no profile at all when the "
+          "caller doesn't pass seen_users, matching every pre-existing "
+          "caller's behavior")
+
+
 def test_warc_output_shape():
     """Independent of the mocked-request tests above: a real WarcWriter
     actually receives well-formed response/request pairs for the four-step
@@ -256,6 +341,8 @@ def main():
     test_archive_file_captcha_not_attempted()
     test_archive_profile_success()
     test_archive_profile_not_found()
+    test_archive_file_fetches_uploader_profile_once_per_batch()
+    test_archive_file_without_seen_users_does_not_fetch_a_profile()
     test_warc_output_shape()
     print("test_core: all assertions passed")
 
