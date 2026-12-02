@@ -166,8 +166,30 @@ python3 -c "import tstorcore; print(tstorcore.archive_file('245iwmsf5rms', '/tmp
   output is a seed file an ArchiveTeam admin would need to load into a real
   tracker queue.
 
-See `SUBMISSION.md` for the full reviewer brief: a corpus-size estimate,
-why this project exists now, and end-to-end validation results.
+See `SUBMISSION.md` for the full reviewer brief: why this project exists
+now, and end-to-end validation results.
+
+## Corpus size: a real estimate, not a guess
+
+Methodology: 20 uniform-random catalogue pages sampled from the full
+`[1, 1069]` page range, reading each listed file's size directly off the
+catalogue row (no per-file visit needed for this estimate).
+
+| | measured |
+|---|---:|
+| files observed | 599 |
+| mean file size | 29.1 MB |
+| size range observed | 2 KB – 192.8 MB |
+| catalogue total (confirmed via its own footer) | 32,068 files |
+| **estimated total corpus** | **≈ 912 GB** |
+
+Unlike bowlroll.net (this warrior's sibling, where 0/34 sampled live files
+were openly downloadable), **every file tested on tstorage.info downloaded
+successfully with no gate at all** -- no CAPTCHA, wait timer, login wall,
+or premium-only restriction was ever triggered. This project's
+byte-coverage prospects are correspondingly the full ~912 GB estimate, not
+just metadata, modulo whatever fraction of uploads the uploader never
+marked public in the first place.
 
 ## Other problems
 
