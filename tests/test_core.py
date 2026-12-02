@@ -66,6 +66,19 @@ def test_extract_outlinks():
           "excludes tstorage.info's own domain")
 
 
+def test_extract_outlinks_survives_an_unparseable_url_shaped_string():
+    """A real, confirmed live crash found on this warrior family's
+    newsmth-grab sibling: some real free text produces a URL-shaped
+    substring urlsplit() raises ValueError on ('Invalid IPv6 URL')
+    instead of just finding no hostname -- this must never abort
+    extraction of the other, real outlinks in the same text."""
+    outlinks = tstorcore.extract_outlinks(
+        ["bad http://example.com·[FROM: 1.2.3.4] but good https://real.example/x"])
+    assert outlinks == ["https://real.example/x"]
+    print("test_core: extract_outlinks skips a URL-shaped string urlsplit "
+          "can't parse, instead of crashing the whole extraction")
+
+
 def _fake_response(status, body, extra_headers=None):
     if isinstance(body, str):
         body = body.encode("utf-8")
@@ -336,6 +349,7 @@ def main():
     test_parse_details()
     test_is_not_found()
     test_extract_outlinks()
+    test_extract_outlinks_survives_an_unparseable_url_shaped_string()
     test_archive_file_success()
     test_archive_file_not_found()
     test_archive_file_captcha_not_attempted()
