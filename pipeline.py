@@ -84,7 +84,7 @@ VERSION = "20261202.01"
 USER_AGENT = tstorcore.UA
 OPERATOR = "Archive Team"
 TRACKER_ID = "tstorage"
-TRACKER_HOST = "legacy-api.arpa.li"
+TRACKER_HOST = "v1.api.tracker.archiveteam.org"
 MULTI_ITEM_SIZE = 15   # files can be large (seen up to 106 MB in testing);
                       # a smaller batch than a plain-HTML-only project keeps
                       # one WARC's run time sane
