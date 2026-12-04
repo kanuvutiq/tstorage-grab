@@ -84,7 +84,7 @@ VERSION = "20261202.01"
 USER_AGENT = tstorcore.UA
 OPERATOR = "Archive Team"
 TRACKER_ID = "tstorage"
-TRACKER_HOST = "v1.api.tracker.archiveteam.org"
+TRACKER_HOST = "legacy-api.arpa.li"
 MULTI_ITEM_SIZE = 15   # files can be large (seen up to 106 MB in testing);
                       # a smaller batch than a plain-HTML-only project keeps
                       # one WARC's run time sane
@@ -228,10 +228,11 @@ class ArchiveItem(SimpleTask):
                           extra_fields={
                               "operator": OPERATOR,
                               "http-header-user-agent": USER_AGENT,
-                              "tstorage-dld-script-version": VERSION,
-                              "tstorage-item":
+                              "x-wget-at-project-version": VERSION,
+                              "x-wget-at-project-name": TRACKER_ID,
+                              "x-wget-at-project-item-name":
                                   item["item_name"].replace("\0", " ")[:200],
-                              "tstorage-item-count": str(item["item_count"]),
+                              "x-wget-at-project-item-count": str(item["item_count"]),
                               "archiver": SOFTWARE,
                           })
         started = time.time()

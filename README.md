@@ -150,7 +150,7 @@ run-pipeline --concurrent 2 pipeline.py YOURNICKHERE
 ## Tests
 
 ```
-pip install warcio zstandard
+pip install zstandard
 python3 tests/test_core.py tests/test_pipeline.py
 ```
 

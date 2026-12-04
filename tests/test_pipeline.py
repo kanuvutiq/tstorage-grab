@@ -198,9 +198,10 @@ def test_archive_item_mixed_gated():
         for want in ("software: " + warcutil.SOFTWARE,
                      "format: WARC File Format 1.0",
                      "operator: Archive Team",
-                     "tstorage-dld-script-version: " + P.VERSION,
-                     "tstorage-item: file:245iwmsf5rms file:e3jkcml22hyi",
-                     "tstorage-item-count: 2"):
+                     "x-wget-at-project-version: " + P.VERSION,
+                     "x-wget-at-project-name: " + P.TRACKER_ID,
+                     "x-wget-at-project-item-name: file:245iwmsf5rms file:e3jkcml22hyi",
+                     "x-wget-at-project-item-count: 2"):
             assert want in fields, "missing warcinfo field: %s\nhave: %s" % (
                 want, fields)
         assert "operator: Mozilla" not in fields
@@ -398,7 +399,7 @@ def test_pipeline_shape():
     ], names
     get_item_call = _TrackerTask.calls[0]
     assert get_item_call[1][0] == (
-        "https://v1.api.tracker.archiveteam.org/tstorage/multi=%d/" % P.MULTI_ITEM_SIZE
+        "https://legacy-api.arpa.li/tstorage/multi=%d/" % P.MULTI_ITEM_SIZE
     ), get_item_call
     print("test_pipeline: canonical stage order, /multi=%d/ tracker url"
           % P.MULTI_ITEM_SIZE)
